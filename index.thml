@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="da" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ArkeoFoto Studio</title>
+  <link rel="preconnect" href="https://api.fontshare.com" />
+  <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700,900&display=swap" rel="stylesheet" />
+  <style>
+    :root, [data-theme="light"] {
+      --text-xs: clamp(0.75rem, 0.7rem + 0.25vw, 0.875rem);
+      --text-sm: clamp(0.875rem, 0.8rem + 0.35vw, 1rem);
+      --text-base: clamp(1rem, 0.95rem + 0.25vw, 1.125rem);
+      --text-lg: clamp(1.125rem, 1rem + 0.75vw, 1.5rem);
+      --text-xl: clamp(1.5rem, 1.2rem + 1.25vw, 2rem);
+      --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem; --space-4: 1rem;
+      --space-5: 1.25rem; --space-6: 1.5rem; --space-8: 2rem; --space-10: 2.5rem;
+      --space-12: 3rem; --space-16: 4rem;
+      --radius-sm: 0.375rem; --radius-md: 0.5rem; --radius-lg: 0.75rem; --radius-xl: 1rem; --radius-full: 9999px;
+      --color-bg: #f7f6f2; --color-surface: #f9f8f5; --color-surface-2: #fbfbf9; --color-surface-offset: #f3f0ec;
+      --color-border: #d4d1ca; --color-divider: #dcd9d5; --color-text: #28251d; --color-text-muted: #7a7974;
+      --color-text-faint: #bab9b4; --color-text-inverse: #f9f8f4; --color-primary: #01696f; --color-primary-hover: #0c4e54;
+      --color-primary-highlight: #cedcd8; --color-success: #437a22; --color-warning: #964219; --color-error: #a12c7b;
+      --shadow-sm: 0 1px 2px rgb(40 37 29 / 0.08); --shadow-md: 0 8px 24px rgb(40 37 29 / 0.12); --shadow-lg: 0 18px 48px rgb(40 37 29 / 0.16);
+      --font-body: 'Satoshi', 'Inter', sans-serif; --font-display: 'Satoshi', 'Inter', sans-serif;
+      --transition-interactive: 180ms cubic-bezier(0.16, 1, 0.3, 1);
+      --panel-strong: color-mix(in oklab, var(--color-primary) 8%, var(--color-surface));
+    }
+    [data-theme="dark"] {
+      --color-bg: #171614; --color-surface: #1c1b19; --color-surface-2: #201f1d; --color-surface-offset: #22211f;
+      --color-border: #393836; --color-divider: #262523; --color-text: #cdccca; --color-text-muted: #979590;
+      --color-text-faint: #666562; --color-text-inverse: #171614; --color-primary: #4f98a3; --color-primary-hover: #227f8b;
+      --color-primary-highlight: #313b3b; --color-success: #6daa45; --color-warning: #bb653b; --color-error: #d163a7;
+      --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.25); --shadow-md: 0 8px 24px rgb(0 0 0 / 0.32); --shadow-lg: 0 18px 48px rgb(0 0 0 / 0.45);
+      --panel-strong: color-mix(in oklab, var(--color-primary) 12%, var(--color-surface));
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; }
+    body {
+      min-height: 100dvh; font-family: var(--font-body); font-size: var(--text-base); line-height: 1.5;
+      color: var(--color-text); background: radial-gradient(circle at top right, color-mix(in oklab, var(--color-primary) 12%, transparent), transparent 30%), var(--color-bg);
+    }
+    button, input, select { font: inherit; color: inherit; }
+    button { cursor: pointer; border: none; }
+    .app { display: grid; grid-template-columns: 320px 1fr 320px; grid-template-rows: auto 1fr auto; height: 100dvh; }
+    .sidebar, .inspector { grid-row: 1 / -1; overflow-y: auto; overscroll-behavior: contain; background: var(--color-surface); border-right: 1px solid color-mix(in oklab, var(--color-text) 12%, transparent); }
+    .inspector { border-right: none; border-left: 1px solid color-mix(in oklab, var(--color-text) 12%, transparent); }
+    .topbar {
+      grid-column: 2; display: flex; align-items: center; justify-content: space-between; gap: var(--space-4);
+      padding: var(--space-4) var(--space-5); border-bottom: 1px solid color-mix(in oklab, var(--color-text) 10%, transparent); background: color-mix(in oklab, var(--color-surface) 88%, transparent);
+      backdrop-filter: blur(14px); position: sticky; top: 0; z-index: 15;
+    }
+    .main { grid-column: 2; overflow: hidden; display: grid; grid-template-rows: auto 1fr; }
+    .workspace-tabs { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-4) var(--space-5) 0; }
+    .viewport-shell { padding: var(--space-4) var(--space-5) var(--space-5); min-height: 0; }
+    .viewport-card {
+      height: 100%; min-height: 400px; border-radius: var(--radius-xl); overflow: hidden; position: relative;
+      background: linear-gradient(180deg, color-mix(in oklab, var(--color-surface-2) 80%, transparent), color-mix(in oklab, var(--color-surface-offset) 86%, transparent));
+      border: 1px solid color-mix(in oklab, var(--color-text) 12%, transparent); box-shadow: var(--shadow-lg);
+    }
+    #viewport { position: absolute; inset: 0; }
+    .overlay {
+      position: absolute; z-index: 5; display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap;
+      padding: var(--space-3); border-radius: var(--radius-lg); background: color-mix(in oklab, var(--color-surface) 82%, transparent); backdrop-filter: blur(10px);
+      border: 1px solid color-mix(in oklab, var(--color-text) 10%, transparent);
+    }
+    .overlay.top-left { top: var(--space-4); left: var(--space-4); }
+    .overlay.top-right { top: var(--space-4); right: var(--space-4); }
+    .overlay.bottom-left { bottom: var(--space-4); left: var(--space-4); }
+    .panel { padding: var(--space-5); border-bottom: 1px solid color-mix(in oklab, var(--color-text) 8%, transparent); }
+    .panel h2 { font-size: var(--text-sm); text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-text-muted); margin-bottom: var(--space-3); }
+    .panel h3 { font-size: var(--text-lg); margin-bottom: var(--space-2); }
+    .muted { color: var(--color-text-muted); }
+    .tiny { font-size: var(--text-xs); color: var(--color-text-muted); }
+    .logo { display: flex; align-items: center; gap: var(--space-3); font-weight: 700; letter-spacing: 0.02em; }
+    .logo svg { width: 36px; height: 36px; color: var(--color-primary); }
+    .stack { display: grid; gap: var(--space-3); }
+    .row { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
+    .btn, .chip, .tab {
+      border-radius: var(--radius-full); padding: 0.7rem 1rem; background: var(--color-surface-2); color: var(--color-text);
+      border: 1px solid color-mix(in oklab, var(--color-text) 10%, transparent); transition: all var(--transition-interactive);
+    }
+    .btn:hover, .tab:hover { border-color: color-mix(in oklab, var(--color-primary) 28%, var(--color-border)); transform: translateY(-1px); }
+    .btn.primary, .tab.active { background: var(--color-primary); color: var(--color-text-inverse); border-color: transparent; }
+    .btn.ghost { background: transparent; }
+    .btn.small { padding: 0.5rem 0.8rem; font-size: var(--text-sm); }
+    .tab { font-size: var(--text-sm); }
+    .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-3); }
+    .stat {
+      padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface-2);
+      border: 1px solid color-mix(in oklab, var(--color-text) 10%, transparent);
+    }
+    .stat strong { display: block; font-size: var(--text-lg); margin-top: var(--space-1); }
+    .field { display: grid; gap: var(--space-2); }
+    .field label { font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-text-muted); }
+    .field input, .field select {
+      width: 100%; padding: 0.8rem 0.95rem; border-radius: var(--radius-md); border: 1px solid color-mix(in oklab, var(--color-text) 14%, transparent);
+      background: var(--color-surface-2);
+    }
+    .layers { display: grid; gap: var(--space-2); }
+    .layer {
+      display: grid; grid-template-columns: 1fr auto; gap: var(--space-3); align-items: center;
+      padding: var(--space-3); border-radius: var(--radius-lg); background: var(--color-surface-2); border: 1px solid color-mix(in oklab, var(--color-text) 10%, transparent);
+    }
+    .layer.active { background: var(--panel-strong); border-color: color-mix(in oklab, var(--color-primary) 30%, var(--color-border)); }
+    .toggle { width: 42px; height: 24px; border-radius: var(--radius-full); background: var(--color-divider); position: relative; }
+    .toggle::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: white; transition: transform var(--transition-interactive); }
+    .toggle.on { background: var(--color-primary); }
+    .toggle.on::after { transform: translateX(18px); }
+    .status { display: inline-flex; align-items: center; gap: var(--space-2); padding: 0.35rem 0.65rem; border-radius: var(--radius-full); font-size: var(--text-xs); background: var(--color-primary-highlight); color: var(--color-text); }
+    .status::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--color-primary); }
+    .guide {
+      position: absolute; inset: 0; pointer-events: none; opacity: 0.3;
+      background-image: linear-gradient(to right, color-mix(in oklab, var(--color-text) 8%, transparent) 1px, transparent 1px), linear-gradient(to bottom, color-mix(in oklab, var(--color-text) 8%, transparent) 1px, transparent 1px);
+      background-size: 56px 56px;
+    }
+    .scale-bar {
+      min-width: 170px; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: color-mix(in oklab, var(--color-surface-2) 90%, transparent);
+      border: 1px solid color-mix(in oklab, var(--color-text) 12%, transparent);
+    }
+    .scale-line { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-2); }
+    .scale-line::before, .scale-line::after { content: ''; width: 2px; height: 10px; background: var(--color-text); }
+    .scale-line span { height: 2px; flex: 1; background: var(--color-text); }
+    .north {
+      display: grid; place-items: center; width: 52px; height: 74px; border-radius: var(--radius-lg); background: color-mix(in oklab, var(--color-surface-2) 88%, transparent);
+      border: 1px solid color-mix(in oklab, var(--color-text) 12%, transparent); font-weight: 800;
+    }
+    .north-arrow { width: 2px; height: 28px; background: var(--color-text); position: relative; }
+    .north-arrow::before { content: ''; position: absolute; top: -7px; left: -5px; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 10px solid var(--color-text); }
+    .footerbar {
+      grid-column: 2; display: flex; justify-content: space-between; gap: var(--space-4); align-items: center; padding: var(--space-3) var(--space-5);
+      border-top: 1px solid color-mix(in oklab, var(--color-text) 8%, transparent); font-size: var(--text-sm); color: var(--color-text-muted);
+      background: var(--color-surface);
+    }
+    .dropzone {
+      border: 1px dashed color-mix(in oklab, var(--color-primary) 42%, var(--color-border)); background: color-mix(in oklab, var(--color-primary) 6%, var(--color-surface-2));
+      border-radius: var(--radius-lg); padding: var(--space-4);
+    }
+    .hero-note { padding: var(--space-4); border-radius: var(--radius-lg); background: var(--panel-strong); border: 1px solid color-mix(in oklab, var(--color-primary) 22%, var(--color-border)); }
+    .kbd { padding: 0.18rem 0.45rem; border-radius: 0.4rem; background: var(--color-surface-offset); border: 1px solid color-mix(in oklab, var(--color-text) 10%, transparent); font-size: var(--text-xs); }
+    .hidden-input { display: none; }
+    @media (max-width: 1200px) { .app { grid-template-columns: 280px 1fr; } .inspector { display: none; } }
+    @media (max-width: 860px) {
+      html, body { overflow: auto; }
+      .app { display: block; height: auto; }
+      .sidebar, .inspector, .main, .topbar, .footerbar { grid-column: auto; grid-row: auto; }
+      .sidebar, .inspector { border: none; }
+      .main { min-height: 70vh; }
+      .viewport-shell { padding-top: var(--space-3); }
+      .topbar { position: static; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="panel">
+        <div class="logo">
+          <svg viewBox="0 0 64 64" aria-label="ArkeoFoto logo" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M10 46L24 18L32 34L40 14L54 46" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M18 46H46" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>
+            <circle cx="40" cy="14" r="5" fill="currentColor"/>
+          </svg>
+          <div>
+            <div>ArkeoFoto Studio</div>
+            <div class="tiny">Version 1 – browserprototype</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel stack">
+        <div>
+          <h2>Vision</h2>
+          <h3>Fotogrammetri til dokumentation</h3>
+          <p class="muted">Udviklet til arkæologisk plan, profil, måling og eksport — uden at ændre de originale modeller.</p>
+        </div>
+        <div class="hero-note tiny">Importér GLB, GLTF, OBJ og PLY. Brug ortografi til planer og profiler, arbejd i lag, og eksportér rene dokumentationsbilleder.</div>
+      </div>
+
+      <div class="panel stack">
+        <div class="row">
+          <button class="btn primary small" id="importBtn">Importér model</button>
+          <button class="btn ghost small" id="demoBtn">Indlæs demo</button>
+        </div>
+        <input class="hidden-input" id="fileInput" type="file" accept=".glb,.gltf,.obj,.ply,.mtl" multiple />
+        <div class="dropzone tiny">
+          Slip filer her eller brug knappen. For OBJ kan teksturer vælges i samme mappe. Flere modeller kan ligge i samme projekt.
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Arbejdstilstand</h2>
+        <div class="stack" id="modeButtons">
+          <button class="tab active" data-mode="plan">Plan</button>
+          <button class="tab" data-mode="profile">Profil</button>
+          <button class="tab" data-mode="measure">Måling</button>
+          <button class="tab" data-mode="export">Eksport</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Projektstatus</h2>
+        <div class="stat-grid">
+          <div class="stat"><span class="tiny">Modeller</span><strong id="modelCount">0</strong></div>
+          <div class="stat"><span class="tiny">Aktiv tilstand</span><strong id="modeName">Plan</strong></div>
+          <div class="stat"><span class="tiny">Kamera</span><strong id="cameraType">Perspektiv</strong></div>
+          <div class="stat"><span class="tiny">Valg</span><strong id="selectionName">Ingen</strong></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Lagliste</h2>
+        <div class="layers" id="layers"></div>
+      </div>
+    </aside>
+
+    <header class="topbar">
+      <div class="row">
+        <span class="status">Ikke-destruktiv arbejdsflade</span>
+        <span class="tiny">Genveje: <span class="kbd">1-4</span> til tilstande, <span class="kbd">O</span> ortografi, <span class="kbd">P</span> perspektiv, <span class="kbd">E</span> eksport</span>
+      </div>
+      <div class="row">
+        <button class="btn small" id="viewPerspective">Perspektiv</button>
+        <button class="btn small" id="viewOrthographic">Ortografi</button>
+        <button class="btn small" id="standardView">Top</button>
+        <button class="btn small" id="themeToggle" aria-label="Skift tema">Tema</button>
+      </div>
+    </header>
+
+    <main class="main">
+      <div class="workspace-tabs">
+        <button class="tab active">Projekt: Udgravning A</button>
+        <button class="tab">Oversigtsplan</button>
+        <button class="tab">Profil Øst</button>
+      </div>
+      <div class="viewport-shell">
+        <section class="viewport-card">
+          <div class="guide"></div>
+          <div id="viewport"></div>
+          <div class="overlay top-left">
+            <button class="btn small" data-view="top">Top</button>
+            <button class="btn small" data-view="bottom">Bund</button>
+            <button class="btn small" data-view="front">Front</button>
+            <button class="btn small" data-view="back">Bag</button>
+            <button class="btn small" data-view="left">Venstre</button>
+            <button class="btn small" data-view="right">Højre</button>
+          </div>
+          <div class="overlay top-right">
+            <button class="btn small" id="fitView">Tilpas visning</button>
+            <button class="btn small" id="toggleClip">Profilklip</button>
+            <button class="btn primary small" id="exportPng">Eksportér PNG</button>
+          </div>
+          <div class="overlay bottom-left">
+            <div class="scale-bar tiny">Målestok<div class="scale-line"><div></div><span></span><div></div></div>1 m</div>
+            <div class="north tiny">N<div class="north-arrow"></div></div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <aside class="inspector">
+      <div class="panel stack">
+        <h2>Værktøjer</h2>
+        <div class="field">
+          <label for="translateStep">Flyt aktiv model</label>
+          <input id="translateStep" type="range" min="-5" max="5" step="0.1" value="0" />
+        </div>
+        <div class="field">
+          <label for="rotateStep">Rotér aktiv model</label>
+          <input id="rotateStep" type="range" min="-180" max="180" step="1" value="0" />
+        </div>
+        <div class="row">
+          <button class="btn small" id="lockSelected">Lås</button>
+          <button class="btn small" id="hideSelected">Vis/skjul</button>
+          <button class="btn small" id="duplicateSelected">Kopi</button>
+        </div>
+      </div>
+
+      <div class="panel stack">
+        <h2>Dokumentation</h2>
+        <div class="field">
+          <label for="metaField">Metadata</label>
+          <input id="metaField" type="text" value="Lokalitet, felt og lag kan noteres her" />
+        </div>
+        <div class="field">
+          <label for="measureField">Måleværktøj</label>
+          <input id="measureField" type="text" value="Klik to punkter for længde (demo i denne prototype)" />
+        </div>
+        <p class="tiny">Planlagte næste trin: TIFF/PDF/SVG, koordinater, punktskyer, LiDAR og samarbejde.</p>
+      </div>
+
+      <div class="panel stack">
+        <h2>Roadmap</h2>
+        <div class="stat"><span class="tiny">Nu</span><strong>Visning, lag, kamera, PNG</strong></div>
+        <div class="stat"><span class="tiny">Snart</span><strong>Profilbeskæring og projektfiler</strong></div>
+        <div class="stat"><span class="tiny">Senere</span><strong>AI-kanter, LAS/E57 og plugins</strong></div>
+      </div>
+    </aside>
+
+    <footer class="footerbar">
+      <span>“Fra fotogrammetri til færdig dokumentation – hurtigt, præcist og udviklet til arkæologer.”</span>
+      <span id="footerState">Klar til import</span>
+    </footer>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'https://unpkg.com/three@0.179.1/build/three.module.js';
+    import { OrbitControls } from 'https://unpkg.com/three@0.179.1/examples/jsm/controls/OrbitControls.js';
+    import { GLTFLoader } from 'https://unpkg.com/three@0.179.1/examples/jsm/loaders/GLTFLoader.js';
+    import { OBJLoader } from 'https://unpkg.com/three@0.179.1/examples/jsm/loaders/OBJLoader.js';
+    import { PLYLoader } from 'https://unpkg.com/three@0.179.1/examples/jsm/loaders/PLYLoader.js';
+
+    const viewport = document.getElementById('viewport');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(viewport.clientWidth || 800, viewport.clientHeight || 600);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    viewport.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--color-surface-offset').trim() || '#222');
+
+    const perspectiveCamera = new THREE.PerspectiveCamera(45, 1, 0.1, 5000);
+    perspectiveCamera.position.set(7, 6, 7);
+    const orthoCamera = new THREE.OrthographicCamera(-8, 8, 8, -8, 0.1, 5000);
+    orthoCamera.position.set(7, 6, 7);
+    orthoCamera.zoom = 60;
+    orthoCamera.updateProjectionMatrix();
+    let activeCamera = perspectiveCamera;
+
+    const controls = new OrbitControls(activeCamera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.target.set(0, 0.8, 0);
+
+    const hemi = new THREE.HemisphereLight(0xffffff, 0x556677, 1.2);
+    scene.add(hemi);
+    const dir = new THREE.DirectionalLight(0xffffff, 1.1);
+    dir.position.set(10, 14, 8);
+    scene.add(dir);
+
+    const grid = new THREE.GridHelper(40, 40, 0x4f98a3, 0x3c3c3c);
+    grid.material.opacity = 0.35;
+    grid.material.transparent = true;
+    scene.add(grid);
+
+    const models = [];
+    let selectedId = null;
+    let currentMode = 'plan';
+    let clipEnabled = false;
+
+    const layersEl = document.getElementById('layers');
+    const modelCountEl = document.getElementById('modelCount');
+    const modeNameEl = document.getElementById('modeName');
+    const cameraTypeEl = document.getElementById('cameraType');
+    const selectionNameEl = document.getElementById('selectionName');
+    const footerState = document.getElementById('footerState');
+
+    function setThemeBackground() {
+      scene.background = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--color-surface-offset').trim() || '#222');
+      renderer.render(scene, activeCamera);
+    }
+
+    function updateStats() {
+      modelCountEl.textContent = models.length;
+      modeNameEl.textContent = ({ plan: 'Plan', profile: 'Profil', measure: 'Måling', export: 'Eksport' })[currentMode];
+      cameraTypeEl.textContent = activeCamera === perspectiveCamera ? 'Perspektiv' : 'Ortografi';
+      const selected = models.find(m => m.id === selectedId);
+      selectionNameEl.textContent = selected ? selected.name : 'Ingen';
+    }
+
+    function renderLayers() {
+      layersEl.innerHTML = '';
+      models.forEach(model => {
+        const div = document.createElement('button');
+        div.className = 'layer' + (model.id === selectedId ? ' active' : '');
+        div.innerHTML = `
+          <div>
+            <div>${model.name}</div>
+            <div class="tiny">${model.type} · ${model.locked ? 'låst' : 'redigerbar'} · ${model.visible ? 'synlig' : 'skjult'}</div>
+          </div>
+          <div class="toggle ${model.visible ? 'on' : ''}"></div>
+        `;
+        div.addEventListener('click', () => { selectedId = model.id; updateStats(); renderLayers(); });
+        layersEl.appendChild(div);
+      });
+      updateStats();
+    }
+
+    function fitToObject(object) {
+      const box = new THREE.Box3().setFromObject(object);
+      if (box.isEmpty()) return;
+      const center = box.getCenter(new THREE.Vector3());
+      const size = box.getSize(new THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z) || 1;
+      controls.target.copy(center);
+      perspectiveCamera.position.copy(center.clone().add(new THREE.Vector3(maxDim * 1.5, maxDim * 1.2, maxDim * 1.5)));
+      perspectiveCamera.near = Math.max(0.01, maxDim / 1000);
+      perspectiveCamera.far = maxDim * 50;
+      perspectiveCamera.updateProjectionMatrix();
+      orthoCamera.left = -maxDim;
+      orthoCamera.right = maxDim;
+      orthoCamera.top = maxDim;
+      orthoCamera.bottom = -maxDim;
+      orthoCamera.near = -maxDim * 10;
+      orthoCamera.far = maxDim * 50;
+      orthoCamera.position.copy(center.clone().add(new THREE.Vector3(maxDim * 1.5, maxDim * 1.2, maxDim * 1.5)));
+      orthoCamera.zoom = 1.7;
+      orthoCamera.updateProjectionMatrix();
+      controls.update();
+    }
+
+    function standardOrientation(name) {
+      const dirMap = {
+        top: new THREE.Vector3(0, 1, 0.001), bottom: new THREE.Vector3(0, -1, 0.001),
+        front: new THREE.Vector3(0, 0, 1), back: new THREE.Vector3(0, 0, -1),
+        left: new THREE.Vector3(-1, 0, 0), right: new THREE.Vector3(1, 0, 0),
+      };
+      const target = controls.target.clone();
+      const distance = activeCamera === perspectiveCamera ? activeCamera.position.distanceTo(target) : 10;
+      const dir = dirMap[name] || dirMap.top;
+      activeCamera.position.copy(target.clone().add(dir.normalize().multiplyScalar(distance)));
+      activeCamera.lookAt(target);
+      controls.update();
+    }
+
+    function addModel(object, name, type) {
+      object.traverse(child => {
+        if (child.isMesh) {
+          child.castShadow = false;
+          child.receiveShadow = false;
+          if (!child.material) child.material = new THREE.MeshStandardMaterial({ color: 0xb7b3ab });
+          if (Array.isArray(child.material)) child.material.forEach(m => m.side = THREE.DoubleSide);
+          else child.material.side = THREE.DoubleSide;
+        }
+      });
+      const wrapper = new THREE.Group();
+      wrapper.add(object);
+      wrapper.name = name;
+      scene.add(wrapper);
+      const record = { id: crypto.randomUUID(), name, type, object: wrapper, visible: true, locked: false };
+      models.push(record);
+      selectedId = record.id;
+      fitToObject(wrapper);
+      renderLayers();
+      footerState.textContent = `${name} importeret`;
+    }
+
+    function buildDemoSite() {
+      const terrainMat = new THREE.MeshStandardMaterial({ color: 0x8c7d64, roughness: 1 });
+      const trenchMat = new THREE.MeshStandardMaterial({ color: 0x6d563d, roughness: 1 });
+      const profileMat = new THREE.MeshStandardMaterial({ color: 0xb59a76, roughness: 1 });
+      const group = new THREE.Group();
+      const terrain = new THREE.Mesh(new THREE.BoxGeometry(8, 0.5, 8), terrainMat);
+      terrain.position.y = -0.25;
+      const trench = new THREE.Mesh(new THREE.BoxGeometry(4.6, 1.2, 2.6), trenchMat);
+      trench.position.set(0.3, -0.6, -0.6);
+      const profileWall = new THREE.Mesh(new THREE.BoxGeometry(0.15, 1.3, 2.8), profileMat);
+      profileWall.position.set(-1.95, 0.1, -0.6);
+      const stoneMat = new THREE.MeshStandardMaterial({ color: 0xa1a4a2, roughness: 0.9 });
+      for (let i = 0; i < 11; i++) {
+        const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18 + Math.random() * 0.16), stoneMat);
+        stone.position.set(-1.2 + Math.random() * 2.4, -0.65 + Math.random() * 0.25, -1.2 + Math.random() * 1.2);
+        stone.rotation.set(Math.random(), Math.random(), Math.random());
+        group.add(stone);
+      }
+      group.add(terrain, trench, profileWall);
+      addModel(group, 'Demo – udgravningsfelt', 'GLB-demo');
+    }
+
+    buildDemoSite();
+
+    const gltfLoader = new GLTFLoader();
+    const objLoader = new OBJLoader();
+    const plyLoader = new PLYLoader();
+
+    async function handleFile(file) {
+      const ext = file.name.split('.').pop().toLowerCase();
+      const url = URL.createObjectURL(file);
+      try {
+        if (ext === 'glb' || ext === 'gltf') {
+          const gltf = await gltfLoader.loadAsync(url);
+          addModel(gltf.scene, file.name, ext.toUpperCase());
+        } else if (ext === 'obj') {
+          const text = await file.text();
+          const obj = objLoader.parse(text);
+          addModel(obj, file.name, 'OBJ');
+        } else if (ext === 'ply') {
+          const arrayBuffer = await file.arrayBuffer();
+          const geometry = plyLoader.parse(arrayBuffer);
+          geometry.computeVertexNormals();
+          const material = geometry.hasAttribute('color')
+            ? new THREE.MeshStandardMaterial({ vertexColors: true })
+            : new THREE.MeshStandardMaterial({ color: 0xbcb5ab, roughness: 0.95 });
+          const mesh = new THREE.Mesh(geometry, material);
+          addModel(mesh, file.name, 'PLY');
+        } else {
+          footerState.textContent = `Formatet ${ext} er ikke aktivt i denne prototype`;
+        }
+      } catch (error) {
+        console.error(error);
+        footerState.textContent = `Kunne ikke åbne ${file.name}`;
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+
+    function selectedModel() { return models.find(m => m.id === selectedId); }
+
+    document.getElementById('importBtn').addEventListener('click', () => document.getElementById('fileInput').click());
+    document.getElementById('demoBtn').addEventListener('click', buildDemoSite);
+    document.getElementById('fileInput').addEventListener('change', e => [...e.target.files].forEach(handleFile));
+
+    document.querySelectorAll('[data-mode]').forEach(btn => btn.addEventListener('click', () => {
+      currentMode = btn.dataset.mode;
+      document.querySelectorAll('[data-mode]').forEach(x => x.classList.remove('active'));
+      btn.classList.add('active');
+      footerState.textContent = `Tilstand skiftet`;
+      updateStats();
+    }));
+
+    document.getElementById('viewPerspective').addEventListener('click', () => {
+      activeCamera = perspectiveCamera; controls.object = activeCamera; controls.update(); updateStats(); footerState.textContent = 'Perspektivisk visning aktiv';
+    });
+    document.getElementById('viewOrthographic').addEventListener('click', () => {
+      activeCamera = orthoCamera; controls.object = activeCamera; controls.update(); updateStats(); footerState.textContent = 'Ortografisk visning aktiv';
+    });
+    document.getElementById('standardView').addEventListener('click', () => standardOrientation('top'));
+    document.querySelectorAll('[data-view]').forEach(btn => btn.addEventListener('click', () => standardOrientation(btn.dataset.view)));
+    document.getElementById('fitView').addEventListener('click', () => { const m = selectedModel(); if (m) fitToObject(m.object); });
+
+    document.getElementById('lockSelected').addEventListener('click', () => {
+      const m = selectedModel(); if (!m) return; m.locked = !m.locked; renderLayers(); footerState.textContent = `${m.name} ${m.locked ? 'låst' : 'låst op'}`;
+    });
+    document.getElementById('hideSelected').addEventListener('click', () => {
+      const m = selectedModel(); if (!m) return; m.visible = !m.visible; m.object.visible = m.visible; renderLayers(); footerState.textContent = `${m.name} ${m.visible ? 'vist' : 'skjult'}`;
+    });
+    document.getElementById('duplicateSelected').addEventListener('click', () => {
+      const m = selectedModel(); if (!m) return; const clone = m.object.clone(true); clone.position.x += 0.6; addModel(clone, `${m.name} kopi`, m.type); footerState.textContent = 'Model kopieret';
+    });
+
+    document.getElementById('translateStep').addEventListener('input', e => {
+      const m = selectedModel(); if (!m || m.locked) return; m.object.position.x = Number(e.target.value); footerState.textContent = 'Model flyttet';
+    });
+    document.getElementById('rotateStep').addEventListener('input', e => {
+      const m = selectedModel(); if (!m || m.locked) return; m.object.rotation.y = THREE.MathUtils.degToRad(Number(e.target.value)); footerState.textContent = 'Model roteret';
+    });
+
+    const clipPlane = new THREE.Plane(new THREE.Vector3(1, 0, 0), 0);
+    renderer.localClippingEnabled = true;
+    document.getElementById('toggleClip').addEventListener('click', () => {
+      clipEnabled = !clipEnabled;
+      scene.traverse(obj => {
+        if (obj.isMesh) {
+          const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
+          materials.forEach(mat => { if (mat) mat.clippingPlanes = clipEnabled ? [clipPlane] : []; });
+        }
+      });
+      footerState.textContent = clipEnabled ? 'Profilklip aktivt' : 'Profilklip slået fra';
+    });
+
+    document.getElementById('exportPng').addEventListener('click', () => {
+      renderer.render(scene, activeCamera);
+      const link = document.createElement('a');
+      link.href = renderer.domElement.toDataURL('image/png');
+      link.download = 'arkeofoto-eksport.png';
+      link.click();
+      footerState.textContent = 'PNG eksporteret';
+    });
+
+    document.getElementById('themeToggle').addEventListener('click', () => {
+      const root = document.documentElement;
+      root.setAttribute('data-theme', root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+      setThemeBackground();
+    });
+
+    window.addEventListener('keydown', e => {
+      if (e.key === '1') document.querySelector('[data-mode="plan"]').click();
+      if (e.key === '2') document.querySelector('[data-mode="profile"]').click();
+      if (e.key === '3') document.querySelector('[data-mode="measure"]').click();
+      if (e.key === '4') document.querySelector('[data-mode="export"]').click();
+      if (e.key.toLowerCase() === 'o') document.getElementById('viewOrthographic').click();
+      if (e.key.toLowerCase() === 'p') document.getElementById('viewPerspective').click();
+      if (e.key.toLowerCase() === 'e') document.getElementById('exportPng').click();
+    });
+
+    function resize() {
+      const w = viewport.clientWidth || 800;
+      const h = viewport.clientHeight || 600;
+      renderer.setSize(w, h);
+      perspectiveCamera.aspect = w / h;
+      perspectiveCamera.updateProjectionMatrix();
+      const frustum = 8;
+      orthoCamera.left = -frustum * (w / h);
+      orthoCamera.right = frustum * (w / h);
+      orthoCamera.top = frustum;
+      orthoCamera.bottom = -frustum;
+      orthoCamera.updateProjectionMatrix();
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+    renderer.domElement.addEventListener('pointerdown', event => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+      mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(mouse, activeCamera);
+      const meshes = [];
+      models.forEach(m => m.object.traverse(o => { if (o.isMesh) meshes.push(o); }));
+      const hit = raycaster.intersectObjects(meshes, false)[0];
+      if (!hit) return;
+      const found = models.find(m => m.object === hit.object.parent || m.object.children.includes(hit.object) || m.object === hit.object);
+      if (found) { selectedId = found.id; renderLayers(); footerState.textContent = `${found.name} valgt`; }
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, activeCamera);
+    }
+    animate();
+    updateStats();
+    renderLayers();
+  </script>
+</body>
+</html>
